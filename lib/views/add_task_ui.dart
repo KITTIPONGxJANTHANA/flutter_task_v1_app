@@ -1,49 +1,138 @@
 import 'dart:io';
- 
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_task_app/model/task.dart';
+import 'package:flutter_task_app/services/supabase_service.dart';
 
-
- 
 class AddTaskUi extends StatefulWidget {
   const AddTaskUi({super.key});
- 
+
   @override
   State<AddTaskUi> createState() => _AddTaskUiState();
 }
- 
+
 class _AddTaskUiState extends State<AddTaskUi> {
-  // สร้างตัวควบคุม TextField และตัวแปรที่จะต้องเก็บข้อมูลที่ผู้ใช้ป้อนหรือเลือก เพื่อบันทึกใน task_tb
-  TextEditingController taskNameCtrl = TextEditingController();
-  TextEditingController taskWhereCtrl = TextEditingController();
-  TextEditingController taskPersonCtrl = TextEditingController();
+  // สร้างตัวควบคุม textfield และตัวแปรที่ต้องเก็บข้อมูลตอนป้อนหรือเลือก เพื่อบันทึกไว้ใน task_tb
+  TextEditingController taskNameController = TextEditingController();
+  TextEditingController taskWhereController = TextEditingController();
+  TextEditingController taskPersonController = TextEditingController();
   bool taskStatus = false;
-  TextEditingController taskDuedateCtrl = TextEditingController();
-  String taskImageUrl = '';
- 
-  //ตัวแปรเก็บไฟล์ที่ใช้อัปโหลดไปยัง task_bk
+  TextEditingController taskDuedateController = TextEditingController();
+  String? taskImageUrl =
+      ""; // กำหนดให้ว่างคือ single quote/double quote 2 อันติดกัน
+
+  // ตัวแปรเก็บไฟล์ที่ใช้อัพโหลด
   File? file;
- 
+
+  // เปิดกล้องถ่ายภาพ
+  Future<void> pickImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+
+    if (picked != null) {
+      setState(() {
+        file = File(picked.path);
+      });
+    }
+  }
+
+  // เปิดปฏิทินเลือกวันที่ และกำหนดวันที่
+  DateTime? selectedDate;
+
+  // เปิดปฏิทิน
+  Future<void> pickDate() async {
+    DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    // เอาค่าวันที่เลือกจากปกิทินไปกำหนดให้กับ taskDuedatecontroller
+    if (picked != null) {
+      setState(() {
+        selectedDate = picked;
+        taskDuedateController.text =
+            DateFormat('yyyy-MM-dd').format(selectedDate!);
+      });
+    }
+  }
+
+  // เมธอดอัปโหลดไฟล์และบันทึกข้อมูล
+  Future<void> save() async {
+    // varidate ui ว่าผู้ใช้งานป้อนข้อมูลต่างๆครบมั้ย
+    if (taskNameController.text.isEmpty ||
+        taskWhereController.text.isEmpty ||
+        taskPersonController.text.isEmpty ||
+        taskDuedateController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('กรุณากรอกข้อมูลให้ครบ'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    // สร้าง instance/object/ตัวแทนของ supabease service เพื่อใช้งานเมธอดต่างๆ ที่สร้างไว้ใน SupabaseService
+    final service = SupabaseService();
+
+    // ตรวจสอบว่ามีการถ่าย/เลือกรูปมั้ย ถ้ามีก็อัปโหลดไฟล์ไปยัง tasl_bk
+    // แล้วเอา URL ของไฟล์ที่อัปโหลดเก็บในตัวแปรเพื่อใช้บันทึกใน task_tb
+    if (file != null) {
+      // หาก file ไม่เท่ากับ null แปลว่าได้มีการถ่ายภาพ/เลือกรูป
+      // อัปโหลดไฟล์ไปยัง task_bk
+      taskImageUrl = await service.uploadFile(file!);
+    }
+
+    // บันทึกข้อมูลง task_tb
+    // แพ็กข้อมูล
+    final task = Task(
+      task_name: taskNameController.text,
+      task_where: taskWhereController.text,
+      task_person: int.parse(taskPersonController.text),
+      task_status: taskStatus,
+      task_duedate: taskDuedateController.text,
+      task_image_url: taskImageUrl,
+    );
+
+    // เรียกใช้เมธอด insetTask ใน SupabaseService เพื่อบันทึกข้อมูลลงไปใน supabase
+    await service.insetTask(task);
+
+    // แจ้งผลการทำงาน (แสดงเป็น snackbar หรือ alertdialog)
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('บันทึกข้อมูลสำเร็จ'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 2),
+      ),
+    );
+
+    // ย้อนกลับไปหน้าหลัก ShowAllTaskUi
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.green,
         title: Text(
-          'Task Na Ja V.1 (เพิ่ม)',
+          'Task Na Ja V1 (Add Task)',
           style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
             color: Colors.white,
           ),
         ),
-        centerTitle: true,
         leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
           onPressed: () {
             Navigator.pop(context);
           },
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: Colors.white,
-          ),
         ),
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -58,18 +147,27 @@ class _AddTaskUiState extends State<AddTaskUi> {
               children: [
                 // ส่วนแสดงรูปและรูปกล้องเพื่อเปิดกล้อง
                 file == null
-                    ? Icon(
-                        Icons.add_a_photo_rounded,
-                        size: 150,
-                        color: Colors.grey[300],
+                    ? InkWell(
+                        onTap: () {
+                          pickImage();
+                        },
+                        child: Icon(
+                          Icons.add_a_photo_rounded,
+                          size: 150,
+                          color: Colors.grey[300],
+                        ),
                       )
-                    : Image.file(
-                        file!,
-                        width: 150,
-                        height: 150,
-                        fit: BoxFit.cover,
+                    : InkWell(
+                        onTap: () {
+                          pickImage();
+                        },
+                        child: Image.file(
+                          file!,
+                          width: 150,
+                          height: 150,
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                // ป้อนทำอะไร
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -79,17 +177,16 @@ class _AddTaskUiState extends State<AddTaskUi> {
                     ),
                   ),
                 ),
+                // ป้อนทำอะไร
                 TextField(
-                  controller: taskNameCtrl,
+                  controller: taskNameController,
                   decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                    hintText: 'เช่น ซักผ้า, ซ่อมหลอดไฟ',
-                  ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      hintText: 'เช่น ซักผ้า, ซ่อมหลอดไฟ'),
                 ),
                 SizedBox(height: 20),
-                // ป้อนทำที่ไหน
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -99,42 +196,41 @@ class _AddTaskUiState extends State<AddTaskUi> {
                     ),
                   ),
                 ),
+                // ป้อนทำที่ไหน
                 TextField(
-                  controller: taskWhereCtrl,
+                  controller: taskWhereController,
                   decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                    hintText: 'เช่น บ้าน, ที่ทำงาน',
-                  ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      hintText: 'เช่น บ้าน, ที่ทำงาน'),
                 ),
                 SizedBox(height: 20),
-                // ป้อนทำกันกี่คน
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'ทำกันกี่คน',
+                    'ทำกี่คน',
                     style: TextStyle(
                       fontSize: 18,
                     ),
                   ),
                 ),
+                // ป้อนทำกี่คน
                 TextField(
-                  controller: taskPersonCtrl,
+                  controller: taskPersonController,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                    hintText: 'เช่น 2, 5',
-                  ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      hintText: 'เช่น 2, 5'),
                 ),
                 SizedBox(height: 20),
-                // เลือกทำเสร็จหรือยัง
+                // เลือกทำเสร็จรึยัง
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'ทำเสร็จหรือยัง',
+                    'ทำเสร็จรึยัง',
                     style: TextStyle(
                       fontSize: 18,
                     ),
@@ -153,7 +249,7 @@ class _AddTaskUiState extends State<AddTaskUi> {
                         backgroundColor:
                             taskStatus == true ? Colors.green : Colors.grey,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(5.0),
+                          borderRadius: BorderRadius.circular(5),
                         ),
                         fixedSize: Size(
                           MediaQuery.of(context).size.width * 0.35,
@@ -177,7 +273,7 @@ class _AddTaskUiState extends State<AddTaskUi> {
                         backgroundColor:
                             taskStatus == false ? Colors.green : Colors.grey,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(5.0),
+                          borderRadius: BorderRadius.circular(5),
                         ),
                         fixedSize: Size(
                           MediaQuery.of(context).size.width * 0.35,
@@ -194,7 +290,7 @@ class _AddTaskUiState extends State<AddTaskUi> {
                   ],
                 ),
                 SizedBox(height: 20),
-                // เลือกต้องเสร็จเมื่อไหร่
+                // เลือกทำเสร็จเมื่อไหร่
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -205,25 +301,30 @@ class _AddTaskUiState extends State<AddTaskUi> {
                   ),
                 ),
                 TextField(
-                  controller: taskDuedateCtrl,
+                  controller: taskDuedateController,
                   readOnly: true,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5.0),
+                      borderRadius: BorderRadius.circular(5),
                     ),
-                    hintText: 'เช่น 2020-01-31',
+                    hintText: 'เช่น 2025-01-01',
                     suffixIcon: Icon(Icons.calendar_today),
                   ),
-                  onTap: () {},
+                  onTap: () {
+                    pickDate();
+                  },
                 ),
                 SizedBox(height: 20),
                 // ปุ่มบันทึก
                 ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    // เรียกใช้เมธอด save()
+                    save();
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.green,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5.0),
+                      borderRadius: BorderRadius.circular(5),
                     ),
                     fixedSize: Size(
                       MediaQuery.of(context).size.width,
@@ -231,20 +332,31 @@ class _AddTaskUiState extends State<AddTaskUi> {
                     ),
                   ),
                   child: Text(
-                    "บันทึก",
+                    'บันทึกข้อมูล',
                     style: TextStyle(
                       color: Colors.white,
                     ),
                   ),
                 ),
-                SizedBox(height: 10),
+                SizedBox(height: 20),
                 // ปุ่มยกเลิก
                 ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    // เคลียร์หน้าจอ
+                    setState(() {
+                      taskNameController.clear();
+                      taskWhereController.clear();
+                      taskPersonController.clear();
+                      taskDuedateController.clear();
+                      taskStatus = false;
+                      file = null;
+                      taskImageUrl = '';
+                    });
+                  },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
+                    backgroundColor: Colors.deepOrange,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5.0),
+                      borderRadius: BorderRadius.circular(5),
                     ),
                     fixedSize: Size(
                       MediaQuery.of(context).size.width,
@@ -252,7 +364,7 @@ class _AddTaskUiState extends State<AddTaskUi> {
                     ),
                   ),
                   child: Text(
-                    "ยกเลิก",
+                    'ยกเลิก',
                     style: TextStyle(
                       color: Colors.white,
                     ),

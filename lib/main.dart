@@ -1,24 +1,19 @@
-// import 'dart:js_interop';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_task_app/views/splash_screen_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-
 void main() async {
-
-  /// การทำงานกับ supebase
+  // ตั้งค่าการทำงาน supabase ที่จะทำงานด้วย
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://jprhdvggarlccuoipiwy.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpwcmhkdmdnYXJsY2N1b2lwaXd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0OTgzNTQsImV4cCI6MjA5MDA3NDM1NH0.oEjIZ8Hqtx_nhjBZ70V6lIuLg99PDQwaw1Q0boJmPmE',
+    url: 'https://hujdvvkbfrjtefqjjnba.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh1amR2dmtiZnJqdGVmcWpqbmJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5MDI1MDIsImV4cCI6MjA4OTQ3ODUwMn0.HUbUBQqsB_2TaWDFLvolZrLMwlGyglLDwOjcnfAAHuk',
   );
-
-
-
+  // ----------------------------------
   runApp(FlutterTaskV1App());
+
 }
 
 class FlutterTaskV1App extends StatefulWidget {
